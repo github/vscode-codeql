@@ -21,7 +21,12 @@ describe("open referenced file command", () => {
   });
 
   it("resolves a qlref and opens the referenced query", async () => {
-    // Use a drive-letter path on Windows so this test distinguishes fsPath\n    // (C:\\tmp\\reference.qlref) from path (/C:/tmp/reference.qlref).\n    const selectedQuery =\n      process.platform === "win32"\n        ? Uri.file("C:\\tmp\\reference.qlref")\n        : Uri.file("/tmp/reference.qlref");
+    // Use a drive-letter path on Windows so this test distinguishes fsPath
+    // (C:\\tmp\\reference.qlref) from path (/C:/tmp/reference.qlref).
+    const selectedQuery =
+      process.platform === "win32"
+        ? Uri.file("C:\\tmp\\reference.qlref")
+        : Uri.file("/tmp/reference.qlref");
     const resolvedPath = "/tmp/referenced-query.ql";
     const resolveQlref = jest.fn().mockResolvedValue({ resolvedPath });
     const cliServer = mockedObject<CodeQLCliServer>({ resolveQlref });
