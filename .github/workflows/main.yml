@@ -75,6 +75,10 @@ jobs:
           cache: 'npm'
           cache-dependency-path: extensions/ql-vscode/package-lock.json
 
+      - name: Check lockfile URLs
+        working-directory: extensions/ql-vscode
+        run: npm run check:lockfile-urls
+
       - name: Install dependencies
         working-directory: extensions/ql-vscode
         run: |
@@ -111,7 +115,7 @@ jobs:
 
       - name: Upload ESLint results to Code Scanning
         if: "${{ !cancelled() && !startsWith(github.head_ref, 'dependabot/')}}"
-        uses: github/codeql-action/upload-sarif@3ea37a44b6e4e6847c46edae209410d258d548d1 # main
+        uses: github/codeql-action/upload-sarif@776237d428f23fefc3d9e0fe1962921cbcd53e17 # main
         with:
           sarif_file: extensions/ql-vscode/build/eslint.sarif
           category: eslint
@@ -316,3 +320,13 @@ jobs:
         if: matrix.os == 'windows-latest'
         run: |
           npm run test:cli-integration
+
+  dependabot-automation-test:
+    name: Dependabot automation tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: extensions/ql-vscode/.nvmrc
+      - run: node --test .github/dependabot-automation/*.test.cjs

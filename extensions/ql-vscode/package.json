@@ -2063,6 +2063,7 @@
     "generate": "npm-run-all -p generate:*",
     "generate:schemas": "vite-node scripts/generate-schemas.ts",
     "generate:chromium-version": "vite-node scripts/generate-chromium-version.ts",
+    "check:lockfile-urls": "node scripts/check-lockfile-urls.cjs",
     "check-types": "find . -type f -name \"tsconfig.json\" -not -path \"./node_modules/*\" -not -path \"*/.vscode-test/*\" | sed -r 's|/[^/]+$||' | sort | uniq | xargs -I {} sh -c \"echo Checking types in {} && cd {} && npx tsc --noEmit\"",
     "postinstall": "patch-package",
     "prepare": "cd ../.. && husky"
@@ -2082,8 +2083,8 @@
     "d3-graphviz": "^5.6.0",
     "fs-extra": "^11.1.1",
     "js-yaml": "^5.4.2",
-    "koffi": "^3.3.2",
-    "msw": "^2.15.0",
+    "koffi": "^3.3.8",
+    "msw": "^3.0.7",
     "p-queue": "^10.0.0",
     "proper-lockfile": "^4.1.2",
     "react": "^19.3.1",
@@ -2097,7 +2098,7 @@
     "tree-kill": "^1.2.2",
     "vscode-extension-telemetry": "^0.1.6",
     "vscode-jsonrpc": "^8.2.1",
-    "vscode-languageclient": "^8.0.2",
+    "vscode-languageclient": "^11.0.0",
     "yauzl": "^3.4.0",
     "zip-a-folder": "^4.0.4"
   },
@@ -2111,18 +2112,18 @@
     "@jest/environment": "^30.5.2",
     "@jest/environment-jsdom-abstract": "^30.5.2",
     "@microsoft/eslint-formatter-sarif": "^3.1.0",
-    "@playwright/test": "^1.59.1",
-    "@storybook/addon-a11y": "^10.6.5",
-    "@storybook/addon-docs": "^10.6.5",
-    "@storybook/addon-links": "^10.6.5",
+    "@playwright/test": "^1.64.1",
+    "@storybook/addon-a11y": "^10.6.7",
+    "@storybook/addon-docs": "^10.6.7",
+    "@storybook/addon-links": "^10.6.7",
     "@storybook/csf": "^0.1.13",
     "@storybook/icons": "^2.2.0",
-    "@storybook/react": "^10.6.5",
-    "@storybook/react-vite": "^10.6.5",
+    "@storybook/react": "^10.6.7",
+    "@storybook/react-vite": "^10.6.7",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.8",
+    "@testing-library/user-event": "^14.6.13",
     "@types/cross-spawn": "^6.0.6",
     "@types/d3-graphviz": "^3.1.0",
     "@types/fs-extra": "^11.0.1",
@@ -2139,7 +2140,7 @@
     "@types/tmp": "^0.2.6",
     "@types/vscode": "1.101.0",
     "@types/yauzl": "^3.4.0",
-    "@typescript-eslint/parser": "^8.72.1",
+    "@typescript-eslint/parser": "^8.73.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.0.0",
     "applicationinsights": "^2.9.8",
@@ -2168,7 +2169,7 @@
     "npm-run-all": "^4.1.5",
     "patch-package": "^8.0.1",
     "prettier": "^3.9.3",
-    "storybook": "^10.6.5",
+    "storybook": "^10.6.7",
     "tar-stream": "^3.2.0",
     "ts-jest": "^29.4.14",
     "ts-json-schema-generator": "^2.3.0",
@@ -2186,11 +2187,18 @@
     "@azure/identity": "^4.13.1",
     "jest-runner-vscode": {
       "@vscode/test-electron": "^3.1.0"
+    },
+    "vscode-languageclient": {
+      "minimatch": "11.0.1"
     }
   },
   "lint-staged": {
-    "./**/*.{json,css,scss}": [
+    "./**/!(package-lock).{json,css,scss}": [
       "prettier --write"
+    ],
+    "./**/package-lock.json": [
+      "prettier --write",
+      "node scripts/check-lockfile-urls.cjs"
     ],
     "./**/*.{ts,tsx}": [
       "prettier --write",
