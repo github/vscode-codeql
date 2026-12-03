@@ -2146,7 +2146,7 @@
     "applicationinsights": "^2.9.8",
     "babel-jest": "30.2.0",
     "cross-env": "^10.1.0",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.2",
     "eslint": "^9.28.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-import-resolver-typescript": "^4.4.5",
