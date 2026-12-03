@@ -1,4 +1,4 @@
-FROM codercom/code-server:4.145.2-39
+FROM codercom/code-server:4.146.0
 
 USER root
 
