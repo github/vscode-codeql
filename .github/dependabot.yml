@@ -10,6 +10,9 @@ updates:
     labels:
       - "Update dependencies"
     ignore:
+      # Keep zip-a-folder on major version 4 while allowing minor and patch updates.
+      - dependency-name: "zip-a-folder"
+        versions: [">=5.0.0"]
       # @types/node is related to the version of VS Code we're supporting and should
       # not be updated to a newer version of Node automatically. However, patch versions
       # are unrelated to the Node version, so we allow those.
