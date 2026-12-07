@@ -15,6 +15,9 @@ updates:
       # are unrelated to the Node version, so we allow those.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Keep version 4 until there is a compelling reason to upgrade or replace it.
+      - dependency-name: "zip-a-folder"
+        versions: [">=5.0.0"]
     groups:
       octokit:
         patterns:
