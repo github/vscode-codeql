@@ -17,9 +17,13 @@ permissions:
 jobs:
   diagnose-windows-integration:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/cklin/diagnose-windows-integration-hang'
-    name: Windows integration startup trace
+    name: Windows integration (pipe drain ${{ matrix.drain }})
     runs-on: windows-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        drain: [never, immediate, delayed]
     defaults:
       run:
         working-directory: extensions/ql-vscode
@@ -56,6 +60,7 @@ jobs:
         timeout-minutes: 12
         env:
           DEBUG_VSCODE_IPC: ''
+          VSCODE_DIAGNOSTIC_DRAIN: ${{ matrix.drain }}
           ACTIVATION_TEST: ${{ inputs.activation_test }}
           VSCODE_CODEQL_GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         run: |
@@ -77,7 +82,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-startup-trace
+          name: windows-pipe-${{ matrix.drain }}
           path: ${{ runner.temp }}/vscode-diagnostics/
           retention-days: 7
 

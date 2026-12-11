@@ -11,6 +11,51 @@ function trace(event) {
   }
 }
 
+function traceChildProcess(child, filtered) {
+  const label = `Code.exe pid=${child.pid}`;
+  function buffered() {
+    return `stdout=${child.stdout.readableLength}/${child.stdout.readableHighWaterMark} stderr=${child.stderr.readableLength}/${child.stderr.readableHighWaterMark}`;
+  }
+  trace(`${label} spawned; filtered=${filtered}; ${buffered()}`);
+
+  let countOut = 0;
+  let countErr = 0;
+  function drain() {
+    trace(`${label} starting pipe drain; ${buffered()}`);
+    child.stdout.on("data", (chunk) => {
+      countOut += chunk.length;
+    });
+    child.stderr.on("data", (chunk) => {
+      countErr += chunk.length;
+    });
+  }
+  let delayed;
+  if (filtered) {
+    switch (process.env.VSCODE_DIAGNOSTIC_DRAIN) {
+      case "immediate":
+        drain();
+        break;
+      case "delayed":
+        delayed = setTimeout(drain, 60_000).unref();
+        break;
+    }
+  }
+  const samples = setInterval(() => {
+    trace(
+      `${label} pipe sample; ${buffered()}; drained=${countOut}/${countErr}`,
+    );
+  }, 10_000).unref();
+  child.once("exit", (code, signal) => {
+    clearInterval(samples);
+    clearTimeout(delayed);
+    trace(
+      `${label} exit code=${code} signal=${signal}; drained=${countOut}/${countErr}`,
+    );
+  });
+  child.once("close", () => trace(`${label} closed`));
+  child.once("error", (error) => trace(`${label} spawn error ${error.code}`));
+}
+
 function instrumentRunner(childDirectory) {
   const drain =
     'await Promise.all(__classPrivateFieldGet(this, _IPCClient_promises, "f"));';
@@ -20,6 +65,18 @@ function instrumentRunner(childDirectory) {
     "__classPrivateFieldGet(this, _IPCClient_emitter, \"f\").emit('disconnect');";
   const patches = {
     "../run-vscode.js": [
+      [
+        "const vscode = child_process_1.default.spawn(vscodePath, launchArgs, { env: environment });",
+        `traceShutdown("parent launching test group: " + tests.map(test => path_1.default.basename(test.path)).join(", "));
+        const vscode = child_process_1.default.spawn(vscodePath, launchArgs, { env: environment });
+        traceChildProcess(vscode, silent || filterOutput);`,
+      ],
+      [
+        "fs_1.default.rm(tempUserDir, { recursive: true }, () => {",
+        `traceShutdown("parent removing VS Code temporary profile");
+            fs_1.default.rm(tempUserDir, { recursive: true }, (error) => {
+                traceShutdown("parent temporary profile removal completed; error=" + (error?.code ?? "none"));`,
+      ],
       [
         "const onTestFileResult = async ({ test, testResult, }) => {",
         `const onTestFileResult = async ({ test, testResult, }) => {
@@ -39,6 +96,17 @@ function instrumentRunner(childDirectory) {
       ],
     ],
     "environment.js": [
+      [
+        "async teardown() {",
+        `handleTestEvent(event) {
+        if (event.name === "test_start" || event.name === "test_done") {
+            traceShutdown(event.name + ": " + event.test.name);
+        } else if (event.name === "hook_start" || event.name === "hook_success" || event.name === "hook_failure") {
+            traceShutdown(event.name + ": " + event.hook.type + " " + (event.test?.name ?? event.hook.parent.name));
+        }
+    }
+    async teardown() {`,
+      ],
       [
         "async setup() {",
         `async setup() {
@@ -164,7 +232,7 @@ function instrumentRunner(childDirectory) {
       file,
       source.replace(
         '"use strict";',
-        `"use strict";\nconst { trace: traceShutdown } = require(${JSON.stringify(__filename)});`,
+        `"use strict";\nconst { trace: traceShutdown, traceChildProcess } = require(${JSON.stringify(__filename)});`,
       ),
     ];
   });
@@ -179,4 +247,4 @@ if (require.main === module) {
   );
 }
 
-module.exports = { instrumentRunner, trace };
+module.exports = { instrumentRunner, trace, traceChildProcess };
