@@ -13,44 +13,11 @@ function trace(event) {
 
 function traceChildProcess(child, filtered) {
   const label = `Code.exe pid=${child.pid}`;
-  function buffered() {
-    return `stdout=${child.stdout.readableLength}/${child.stdout.readableHighWaterMark} stderr=${child.stderr.readableLength}/${child.stderr.readableHighWaterMark}`;
-  }
-  trace(`${label} spawned; filtered=${filtered}; ${buffered()}`);
-
-  let countOut = 0;
-  let countErr = 0;
-  function drain() {
-    trace(`${label} starting pipe drain; ${buffered()}`);
-    child.stdout.on("data", (chunk) => {
-      countOut += chunk.length;
-    });
-    child.stderr.on("data", (chunk) => {
-      countErr += chunk.length;
-    });
-  }
-  let delayed;
-  if (filtered) {
-    switch (process.env.VSCODE_DIAGNOSTIC_DRAIN) {
-      case "immediate":
-        drain();
-        break;
-      case "delayed":
-        delayed = setTimeout(drain, 60_000).unref();
-        break;
-    }
-  }
-  const samples = setInterval(() => {
-    trace(
-      `${label} pipe sample; ${buffered()}; drained=${countOut}/${countErr}`,
-    );
-  }, 10_000).unref();
+  trace(
+    `${label} spawned; filtered=${filtered}; stdout=${child.stdout === null ? "ignored" : "piped"} stderr=${child.stderr === null ? "ignored" : "piped"}`,
+  );
   child.once("exit", (code, signal) => {
-    clearInterval(samples);
-    clearTimeout(delayed);
-    trace(
-      `${label} exit code=${code} signal=${signal}; drained=${countOut}/${countErr}`,
-    );
+    trace(`${label} exit code=${code} signal=${signal}`);
   });
   child.once("close", () => trace(`${label} closed`));
   child.once("error", (error) => trace(`${label} spawn error ${error.code}`));
@@ -66,10 +33,14 @@ function instrumentRunner(childDirectory) {
   const patches = {
     "../run-vscode.js": [
       [
-        "const vscode = child_process_1.default.spawn(vscodePath, launchArgs, { env: environment });",
+        "const vscode = child_process_1.default.spawn(vscodePath, launchArgs, {",
         `traceShutdown("parent launching test group: " + tests.map(test => path_1.default.basename(test.path)).join(", "));
-        const vscode = child_process_1.default.spawn(vscodePath, launchArgs, { env: environment });
-        traceChildProcess(vscode, silent || filterOutput);`,
+        const vscode = child_process_1.default.spawn(vscodePath, launchArgs, {`,
+      ],
+      [
+        "if (showOutput) {",
+        `traceChildProcess(vscode, !showOutput);
+        if (showOutput) {`,
       ],
       [
         "fs_1.default.rm(tempUserDir, { recursive: true }, () => {",

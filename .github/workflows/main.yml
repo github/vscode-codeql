@@ -17,19 +17,13 @@ permissions:
 jobs:
   diagnose-windows-integration:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/cklin/diagnose-windows-integration-hang'
-    name: Windows integration (VS Code ${{ matrix.vscode }}, ${{ matrix.image }})
-    runs-on: ${{ matrix.image }}
+    name: Windows integration fix validation (repeat ${{ matrix.repeat }})
+    runs-on: windows-2025-vs2026
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - vscode: '1.149.0'
-            image: windows-2025-vs2026
-          - vscode: '1.150.0'
-            image: windows-2025-vs2026
-          - vscode: '1.150.0'
-            image: windows-2022
+        repeat: [1, 2]
     defaults:
       run:
         working-directory: extensions/ql-vscode
@@ -68,7 +62,7 @@ jobs:
         timeout-minutes: 12
         env:
           DEBUG_VSCODE_IPC: ''
-          VSCODE_DIAGNOSTIC_VERSION: ${{ matrix.vscode }}
+          VSCODE_DIAGNOSTIC_VERSION: '1.150.0'
           ACTIVATION_TEST: ${{ inputs.activation_test }}
           VSCODE_CODEQL_GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         run: |
@@ -90,7 +84,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-version-${{ matrix.vscode }}-${{ matrix.image }}
+          name: windows-fix-validation-${{ matrix.repeat }}
           path: ${{ runner.temp }}/vscode-diagnostics/
           retention-days: 7
 
