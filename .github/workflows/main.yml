@@ -13,7 +13,7 @@ permissions:
 jobs:
   diagnose-windows-integration:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/cklin/diagnose-windows-integration-hang'
-    name: Windows shutdown (${{ matrix.suite }})
+    name: Windows shutdown (${{ matrix.suite }}, IPC debug ${{ matrix.ipc_debug }})
     runs-on: windows-2022
     timeout-minutes: 20
     env:
@@ -21,7 +21,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [query-history, shutdown-control]
+        include:
+          - suite: query-history
+            ipc_debug: 'on'
+          - suite: full
+            ipc_debug: 'off'
+          - suite: full
+            ipc_debug: 'on'
     defaults:
       run:
         working-directory: extensions/ql-vscode
@@ -72,25 +78,31 @@ jobs:
       - name: Instrument the installed VS Code Jest runner
         run: node scripts/trace-vscode-shutdown.cjs
 
-      - name: Run focused integration tests and snapshot stalled processes
-        timeout-minutes: 6
+      - name: Run integration tests and snapshot stalled processes
+        timeout-minutes: 9
         env:
           DIAGNOSTIC_SUITE: ${{ matrix.suite }}
-          DEBUG_VSCODE_IPC: ''
+          DIAGNOSTIC_IPC_DEBUG: ${{ matrix.ipc_debug }}
           VSCODE_CODEQL_GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
           NODE_OPTIONS: --no-experimental-strip-types
         run: |
           $project = 'test/vscode-tests/no-workspace'
-          $directory = "$project/$env:DIAGNOSTIC_SUITE"
-          $files = @(Get-ChildItem -LiteralPath $directory -Filter '*.test.ts' -File)
-          $expected = if ($env:DIAGNOSTIC_SUITE -eq 'query-history') { 6 } else { 1 }
-          if ($files.Count -ne $expected) {
-            throw "Expected $expected top-level test files in $directory; found $($files.Count)"
+          $env:DEBUG_VSCODE_IPC = if ($env:DIAGNOSTIC_IPC_DEBUG -eq 'on') { '1' } else { '' }
+          $arguments = @('./node_modules/jest/bin/jest.js', '--projects', $project)
+          if ($env:DIAGNOSTIC_SUITE -ne 'full') {
+            $directory = "$project/$env:DIAGNOSTIC_SUITE"
+            $files = @(Get-ChildItem -LiteralPath $directory -Filter '*.test.ts' -File)
+            $expected = if ($env:DIAGNOSTIC_SUITE -eq 'query-history') { 6 } else { 1 }
+            if ($files.Count -ne $expected) {
+              throw "Expected $expected top-level test files in $directory; found $($files.Count)"
+            }
+            $arguments += '--runTestsByPath'
+            $arguments += @($files | ForEach-Object { "$directory/$($_.Name)" })
+          } else {
+            $arguments += @('--testPathIgnorePatterns', 'shutdown-control')
           }
-          $arguments = @('./node_modules/jest/bin/jest.js', '--projects', $project, '--runTestsByPath')
-          $arguments += @($files | ForEach-Object { "$directory/$($_.Name)" })
           $jest = Start-Process -FilePath 'node' -ArgumentList $arguments -NoNewWindow -PassThru
-          if (-not $jest.WaitForExit(240000)) {
+          if (-not $jest.WaitForExit(420000)) {
             $snapshot = Get-CimInstance -ClassName Win32_Process -Property ProcessId,ParentProcessId,Name
             $pending = [System.Collections.Generic.Queue[uint32]]::new()
             $pending.Enqueue($jest.Id)
@@ -112,7 +124,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-shutdown-${{ matrix.suite }}
+          name: windows-shutdown-${{ matrix.suite }}-ipc-${{ matrix.ipc_debug }}
           path: ${{ runner.temp }}/vscode-diagnostics/
           retention-days: 7
 
