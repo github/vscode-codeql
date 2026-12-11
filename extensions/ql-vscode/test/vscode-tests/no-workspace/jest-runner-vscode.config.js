@@ -7,14 +7,11 @@ const config = {
   retries: 1,
 };
 
-if (process.env.VSCODE_DIAGNOSTIC_EXECUTABLE) {
+if (process.env.VSCODE_DIAGNOSTIC_DIR) {
   const {
     traceLaunches,
   } = require("../../../scripts/diagnose-vscode-windows.cjs");
-  config.vscodeExecutablePath = process.env.VSCODE_DIAGNOSTIC_EXECUTABLE;
-  config.filterOutput = false;
-  config.quiet = false;
-  traceLaunches(config.vscodeExecutablePath, process.env.VSCODE_DIAGNOSTIC_DIR);
+  traceLaunches(process.env.VSCODE_DIAGNOSTIC_DIR);
 }
 
 module.exports = config;

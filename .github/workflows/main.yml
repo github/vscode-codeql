@@ -13,21 +13,13 @@ permissions:
 jobs:
   diagnose-windows-integration:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/cklin/diagnose-windows-integration-hang'
-    name: Windows shutdown (${{ matrix.suite }}, IPC debug ${{ matrix.ipc_debug }})
-    runs-on: windows-2022
+    name: Windows original integration (trace ${{ matrix.trace }})
+    runs-on: windows-latest
     timeout-minutes: 20
-    env:
-      VSCODE_DIAGNOSTIC_VERSION: '1.150.0'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - suite: query-history
-            ipc_debug: 'on'
-          - suite: full
-            ipc_debug: 'off'
-          - suite: full
-            ipc_debug: 'on'
+        trace: ['off', 'on']
     defaults:
       run:
         working-directory: extensions/ql-vscode
@@ -53,78 +45,26 @@ jobs:
         run: npm run build
         shell: bash
 
-      - name: Download pinned VS Code
-        run: node scripts/diagnose-vscode-windows.cjs
-        timeout-minutes: 5
-
-      - name: Verify the downloaded executable
-        run: |
-          $cli = Join-Path (Split-Path -Parent $env:VSCODE_DIAGNOSTIC_EXECUTABLE) 'bin/code.cmd'
-          $version = @(& $cli --version)
-          if ($LASTEXITCODE -ne 0) { throw "VS Code --version failed with exit code $LASTEXITCODE" }
-          $hash = (Get-FileHash -LiteralPath $env:VSCODE_DIAGNOSTIC_EXECUTABLE -Algorithm SHA256).Hash
-          @(
-            "Runner image: $env:ImageOS $env:ImageVersion"
-            "Requested VS Code: $env:VSCODE_DIAGNOSTIC_VERSION"
-            "VS Code CLI version:"
-            $version
-            "Code.exe SHA-256: $hash"
-          ) | Tee-Object -FilePath (Join-Path $env:VSCODE_DIAGNOSTIC_DIR 'environment.txt')
-          if ($version[0] -ne $env:VSCODE_DIAGNOSTIC_VERSION) {
-            throw "Expected VS Code $env:VSCODE_DIAGNOSTIC_VERSION, got $($version[0])"
-          }
-        timeout-minutes: 2
-
       - name: Instrument the installed VS Code Jest runner
-        run: node scripts/trace-vscode-shutdown.cjs
-
-      - name: Run integration tests and snapshot stalled processes
-        timeout-minutes: 9
-        env:
-          DIAGNOSTIC_SUITE: ${{ matrix.suite }}
-          DIAGNOSTIC_IPC_DEBUG: ${{ matrix.ipc_debug }}
-          VSCODE_CODEQL_GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
-          NODE_OPTIONS: --no-experimental-strip-types
+        if: matrix.trace == 'on'
         run: |
-          $project = 'test/vscode-tests/no-workspace'
-          $env:DEBUG_VSCODE_IPC = if ($env:DIAGNOSTIC_IPC_DEBUG -eq 'on') { '1' } else { '' }
-          $arguments = @('./node_modules/jest/bin/jest.js', '--projects', $project)
-          if ($env:DIAGNOSTIC_SUITE -ne 'full') {
-            $directory = "$project/$env:DIAGNOSTIC_SUITE"
-            $files = @(Get-ChildItem -LiteralPath $directory -Filter '*.test.ts' -File)
-            $expected = if ($env:DIAGNOSTIC_SUITE -eq 'query-history') { 6 } else { 1 }
-            if ($files.Count -ne $expected) {
-              throw "Expected $expected top-level test files in $directory; found $($files.Count)"
-            }
-            $arguments += '--runTestsByPath'
-            $arguments += @($files | ForEach-Object { "$directory/$($_.Name)" })
-          } else {
-            $arguments += @('--testPathIgnorePatterns', 'shutdown-control')
-          }
-          $jest = Start-Process -FilePath 'node' -ArgumentList $arguments -NoNewWindow -PassThru
-          if (-not $jest.WaitForExit(420000)) {
-            $snapshot = Get-CimInstance -ClassName Win32_Process -Property ProcessId,ParentProcessId,Name
-            $pending = [System.Collections.Generic.Queue[uint32]]::new()
-            $pending.Enqueue($jest.Id)
-            $tree = while ($pending.Count -gt 0) {
-              $current = $pending.Dequeue()
-              $snapshot | Where-Object ProcessId -eq $current
-              foreach ($child in ($snapshot | Where-Object ParentProcessId -eq $current)) {
-                $pending.Enqueue($child.ProcessId)
-              }
-            }
-            $tree | Select-Object ProcessId, ParentProcessId, Name |
-              Export-Csv -NoTypeInformation -Path (Join-Path $env:VSCODE_DIAGNOSTIC_DIR 'process-tree.csv')
-            Write-Host 'Captured the stalled Jest process tree; waiting for the step timeout.'
-            $jest.WaitForExit()
-          }
-          exit $jest.ExitCode
+          $directory = Join-Path $env:RUNNER_TEMP 'vscode-diagnostics'
+          New-Item -ItemType Directory -Path $directory | Out-Null
+          "VSCODE_DIAGNOSTIC_DIR=$directory" >> $env:GITHUB_ENV
+          node scripts/trace-vscode-shutdown.cjs
+
+      - name: Run integration tests (Windows)
+        timeout-minutes: 12
+        env:
+          DEBUG_VSCODE_IPC: ''
+          VSCODE_CODEQL_GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+        run: npm run test:vscode-integration
 
       - name: Upload shutdown diagnostics
-        if: always()
+        if: always() && matrix.trace == 'on'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-shutdown-${{ matrix.suite }}-ipc-${{ matrix.ipc_debug }}
+          name: windows-original-shutdown
           path: ${{ runner.temp }}/vscode-diagnostics/
           retention-days: 7
 

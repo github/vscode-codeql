@@ -23,7 +23,7 @@ function instrumentRunner(childDirectory) {
       [
         "async function run() {",
         `async function run() {
-    traceShutdown("VS Code test entry point started");`,
+    traceShutdown("VS Code " + require("vscode").version + " test entry point started");`,
       ],
       [
         "await require('./runner').run();",

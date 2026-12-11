@@ -1,25 +1,9 @@
 const childProcess = require("node:child_process");
-const { appendFileSync, mkdirSync } = require("node:fs");
-const { dirname, join, relative } = require("node:path");
-
-async function prepareExecutable() {
-  const { downloadAndUnzipVSCode } = require("@vscode/test-electron");
-  const { GITHUB_ENV, RUNNER_TEMP, VSCODE_DIAGNOSTIC_VERSION } = process.env;
-  const directory = join(RUNNER_TEMP, "vscode-diagnostics");
-  mkdirSync(directory, { recursive: true });
-
-  const executable = await downloadAndUnzipVSCode({
-    version: VSCODE_DIAGNOSTIC_VERSION,
-    platform: "win32-x64-archive",
-  });
-  appendFileSync(
-    GITHUB_ENV,
-    `VSCODE_DIAGNOSTIC_EXECUTABLE=${executable}\nVSCODE_DIAGNOSTIC_DIR=${directory}\n`,
-  );
-}
+const { appendFileSync } = require("node:fs");
+const { basename, dirname, join, relative } = require("node:path");
 
 let tracing = false;
-function traceLaunches(executable, directory) {
+function traceLaunches(directory) {
   if (tracing) {
     return;
   }
@@ -27,7 +11,7 @@ function traceLaunches(executable, directory) {
   const spawn = childProcess.spawn;
   childProcess.spawn = function (file, args, options) {
     const jestOptions = options?.env?.PARENT_JEST_OPTIONS;
-    if (file !== executable || !jestOptions) {
+    if (basename(file).toLowerCase() !== "code.exe" || !jestOptions) {
       return Reflect.apply(spawn, this, arguments);
     }
 
@@ -37,7 +21,6 @@ function traceLaunches(executable, directory) {
     function record(event) {
       const line = `${new Date().toISOString()} ${event}: ${suite}\n`;
       appendFileSync(join(directory, "launches.txt"), line);
-      process.stderr.write(line);
     }
     record("Launching VS Code");
     const child = Reflect.apply(spawn, this, arguments);
@@ -49,13 +32,6 @@ function traceLaunches(executable, directory) {
     child.once("close", () => record(`Closed pid=${child.pid}`));
     return child;
   };
-}
-
-if (require.main === module) {
-  prepareExecutable().catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });
 }
 
 module.exports = { traceLaunches };
