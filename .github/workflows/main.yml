@@ -11,7 +11,83 @@ permissions:
   contents: read
 
 jobs:
+  diagnose-windows-integration:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/cklin/diagnose-windows-integration-hang'
+    name: Windows no-workspace (VS Code ${{ matrix.vscode }})
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        vscode: ['1.149.0', '1.150.0']
+    defaults:
+      run:
+        working-directory: extensions/ql-vscode
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: extensions/ql-vscode/.nvmrc
+          cache: 'npm'
+          cache-dependency-path: extensions/ql-vscode/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        shell: bash
+
+      - name: Build
+        env:
+          APP_INSIGHTS_KEY: '${{ secrets.APP_INSIGHTS_KEY }}'
+        run: npm run build
+        shell: bash
+
+      - name: Download pinned VS Code
+        env:
+          VSCODE_DIAGNOSTIC_VERSION: ${{ matrix.vscode }}
+        run: node scripts/diagnose-vscode-windows.cjs
+        timeout-minutes: 5
+
+      - name: Verify the downloaded executable
+        env:
+          VSCODE_DIAGNOSTIC_VERSION: ${{ matrix.vscode }}
+        run: |
+          $cli = Join-Path (Split-Path -Parent $env:VSCODE_DIAGNOSTIC_EXECUTABLE) 'bin/code.cmd'
+          $version = @(& $cli --version)
+          if ($LASTEXITCODE -ne 0) { throw "VS Code --version failed with exit code $LASTEXITCODE" }
+          $hash = (Get-FileHash -LiteralPath $env:VSCODE_DIAGNOSTIC_EXECUTABLE -Algorithm SHA256).Hash
+          @(
+            "Runner image: $env:ImageOS $env:ImageVersion"
+            "Requested VS Code: $env:VSCODE_DIAGNOSTIC_VERSION"
+            "VS Code CLI version:"
+            $version
+            "Code.exe SHA-256: $hash"
+          ) | Tee-Object -FilePath (Join-Path $env:VSCODE_DIAGNOSTIC_DIR 'environment.txt')
+          if ($version[0] -ne $env:VSCODE_DIAGNOSTIC_VERSION) {
+            throw "Expected VS Code $env:VSCODE_DIAGNOSTIC_VERSION, got $($version[0])"
+          }
+        timeout-minutes: 2
+
+      - name: Run no-workspace integration tests
+        timeout-minutes: 20
+        env:
+          DEBUG_VSCODE_IPC: '1'
+          VSCODE_CODEQL_GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+        run: npm run test:vscode-integration:no-workspace
+
+      - name: Upload executable and launch diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-vscode-${{ matrix.vscode }}-diagnostics
+          path: ${{ runner.temp }}/vscode-diagnostics/
+          retention-days: 7
+
   build:
+    if: github.ref != 'refs/heads/cklin/diagnose-windows-integration-hang'
     name: Build
     runs-on: ${{ matrix.os }}
     strategy:
@@ -58,6 +134,7 @@ jobs:
           path: artifacts
 
   lint:
+    if: github.ref != 'refs/heads/cklin/diagnose-windows-integration-hang'
     name: Lint
     runs-on: ubuntu-latest
     permissions:
@@ -121,6 +198,7 @@ jobs:
           category: eslint
 
   generated:
+    if: github.ref != 'refs/heads/cklin/diagnose-windows-integration-hang'
     name: Check generated code
     runs-on: ubuntu-latest
     steps:
@@ -157,6 +235,7 @@ jobs:
           git diff --exit-code --cached
 
   unit-test:
+    if: github.ref != 'refs/heads/cklin/diagnose-windows-integration-hang'
     name: Unit Test
     runs-on: ${{ matrix.os }}
     strategy:
@@ -204,6 +283,7 @@ jobs:
           npm run test:view
 
   test:
+    if: github.ref != 'refs/heads/cklin/diagnose-windows-integration-hang'
     name: Test
     runs-on: ${{ matrix.os }}
     strategy:
@@ -253,6 +333,7 @@ jobs:
           npm run test:vscode-integration
 
   get-latest-cli-version:
+    if: github.ref != 'refs/heads/cklin/diagnose-windows-integration-hang'
     name: Get latest CLI version
     runs-on: ubuntu-latest
     steps:
@@ -322,6 +403,7 @@ jobs:
           npm run test:cli-integration
 
   dependabot-automation-test:
+    if: github.ref != 'refs/heads/cklin/diagnose-windows-integration-hang'
     name: Dependabot automation tests
     runs-on: ubuntu-latest
     steps:
