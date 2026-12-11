@@ -246,6 +246,7 @@ jobs:
 
       - name: Run integration tests (Windows)
         if: matrix.os == 'windows-latest'
+        timeout-minutes: 20
         working-directory: extensions/ql-vscode
         env:
           VSCODE_CODEQL_GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
