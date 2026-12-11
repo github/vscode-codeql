@@ -19,6 +19,13 @@ function instrumentRunner(childDirectory) {
   const acknowledge =
     "__classPrivateFieldGet(this, _IPCClient_emitter, \"f\").emit('disconnect');";
   const patches = {
+    "../run-vscode.js": [
+      [
+        "const onTestFileResult = async ({ test, testResult, }) => {",
+        `const onTestFileResult = async ({ test, testResult, }) => {
+            traceShutdown("parent received test-file result: " + require("node:path").basename(test.path));`,
+      ],
+    ],
     "entry-point.js": [
       [
         "async function run() {",
@@ -33,6 +40,17 @@ function instrumentRunner(childDirectory) {
     ],
     "environment.js": [
       [
+        "async setup() {",
+        `async setup() {
+        traceShutdown("Jest environment setup started");`,
+      ],
+      [
+        "await ipc.connect();",
+        `traceShutdown("Jest environment connecting to IPC");
+        await ipc.connect();
+        traceShutdown("Jest environment connected to IPC");`,
+      ],
+      [
         "async teardown() {",
         `async teardown() {
         traceShutdown("Jest environment teardown started");`,
@@ -44,6 +62,16 @@ function instrumentRunner(childDirectory) {
       ],
     ],
     "reporter.js": [
+      [
+        "onTestFileStart(test) {",
+        `onTestFileStart(test) {
+        traceShutdown("child starting test file: " + require("node:path").basename(test.path));`,
+      ],
+      [
+        "onTestFileResult(test, testResult, aggregatedResult) {",
+        `onTestFileResult(test, testResult, aggregatedResult) {
+        traceShutdown("child produced test-file result: " + require("node:path").basename(test.path));`,
+      ],
       [
         "async onRunComplete(contexts, results) {",
         `async onRunComplete(contexts, results) {
@@ -57,8 +85,15 @@ function instrumentRunner(childDirectory) {
     ],
     "runner.js": [
       [
+        "const argv = await buildArgv(jestOptions);",
+        `traceShutdown("building Jest arguments");
+        const argv = await buildArgv(jestOptions);
+        traceShutdown("Jest arguments ready");`,
+      ],
+      [
         "await (0, core_1.runCLI)(argv, [...projects]);",
-        `await (0, core_1.runCLI)(argv, [...projects]);
+        `traceShutdown("calling Jest runCLI: " + options.testPaths.map(p => path_1.default.basename(p)).join(", "));
+        await (0, core_1.runCLI)(argv, [...projects]);
         traceShutdown("Jest runCLI returned");`,
       ],
       [
@@ -91,6 +126,22 @@ function instrumentRunner(childDirectory) {
         acknowledge,
         `traceShutdown(__classPrivateFieldGet(this, _IPCClient_ipc, "f").config.id + " disconnect event received");
                         ${acknowledge}`,
+      ],
+      [
+        "async connect() {",
+        `async connect() {
+        const traceId = __classPrivateFieldGet(this, _IPCClient_ipc, "f").config.id;
+        traceShutdown(traceId + " connect requested");`,
+      ],
+      [
+        '__classPrivateFieldSet(this, _IPCClient_connected, true, "f");',
+        `traceShutdown(traceId + " transport connected");
+                __classPrivateFieldSet(this, _IPCClient_connected, true, "f");`,
+      ],
+      [
+        "__classPrivateFieldGet(this, _IPCClient_emitter, \"f\").emit('connect');",
+        `traceShutdown(traceId + " connected; queued writes drained");
+                    __classPrivateFieldGet(this, _IPCClient_emitter, "f").emit('connect');`,
       ],
     ],
   };

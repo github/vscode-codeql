@@ -1,4 +1,6 @@
 import { env } from "vscode";
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEachAction as testConfigBeforeEachAction } from "./test-config";
 import type { DirResult } from "tmp";
 import { dirSync } from "tmp-promise";
@@ -19,7 +21,18 @@ if (process.env.CI) {
 // create an extension storage location
 let removeStorage: DirResult["removeCallback"] | undefined;
 
+function traceActivation(event: string) {
+  const directory = process.env.VSCODE_DIAGNOSTIC_DIR;
+  if (directory) {
+    appendFileSync(
+      join(directory, "shutdown.txt"),
+      `${new Date().toISOString()} pid=${process.pid} ${event}\n`,
+    );
+  }
+}
+
 export async function beforeAllAction() {
+  traceActivation("CodeQL test beforeAll started");
   // Create the temp directory to be used as extension local storage.
   const dir = dirSync({
     unsafeCleanup: true,
@@ -35,7 +48,9 @@ export async function beforeAllAction() {
   removeStorage = dir.removeCallback;
 
   // Activate the extension
+  traceActivation("CodeQL extension activation started");
   await getActivatedExtension();
+  traceActivation("CodeQL extension activation finished");
 }
 
 export async function beforeEachAction() {
