@@ -13,13 +13,13 @@ permissions:
 jobs:
   diagnose-windows-integration:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/cklin/diagnose-windows-integration-hang'
-    name: Windows no-workspace (VS Code ${{ matrix.vscode }})
-    runs-on: windows-2025-vs2026
+    name: Windows Server 2022 no-workspace (VS Code ${{ matrix.vscode }})
+    runs-on: windows-2022
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        vscode: ['1.149.0', '1.150.0']
+        vscode: ['1.150.0']
     defaults:
       run:
         working-directory: extensions/ql-vscode
