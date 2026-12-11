@@ -12,7 +12,7 @@ const rootDir = path.resolve(__dirname, "../..");
 
 /** @type import("jest-runner-vscode").RunnerOptions */
 const config = {
-  version: "stable",
+  version: process.env.VSCODE_DIAGNOSTIC_VERSION || "stable",
   launchArgs: [
     "--disable-gpu",
     "--extensions-dir=" + path.join(rootDir, ".vscode-test", "extensions"),

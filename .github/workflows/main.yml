@@ -17,13 +17,19 @@ permissions:
 jobs:
   diagnose-windows-integration:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/cklin/diagnose-windows-integration-hang'
-    name: Windows integration (pipe drain ${{ matrix.drain }})
-    runs-on: windows-latest
+    name: Windows integration (VS Code ${{ matrix.vscode }}, ${{ matrix.image }})
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        drain: [never, immediate, delayed]
+        include:
+          - vscode: '1.149.0'
+            image: windows-2025-vs2026
+          - vscode: '1.150.0'
+            image: windows-2025-vs2026
+          - vscode: '1.150.0'
+            image: windows-2022
     defaults:
       run:
         working-directory: extensions/ql-vscode
@@ -50,6 +56,7 @@ jobs:
         shell: bash
 
       - name: Instrument the installed VS Code Jest runner
+        shell: pwsh
         run: |
           $directory = Join-Path $env:RUNNER_TEMP 'vscode-diagnostics'
           New-Item -ItemType Directory -Path $directory | Out-Null
@@ -57,10 +64,11 @@ jobs:
           node scripts/trace-vscode-shutdown.cjs
 
       - name: Run integration tests (Windows)
+        shell: pwsh
         timeout-minutes: 12
         env:
           DEBUG_VSCODE_IPC: ''
-          VSCODE_DIAGNOSTIC_DRAIN: ${{ matrix.drain }}
+          VSCODE_DIAGNOSTIC_VERSION: ${{ matrix.vscode }}
           ACTIVATION_TEST: ${{ inputs.activation_test }}
           VSCODE_CODEQL_GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         run: |
@@ -82,7 +90,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-pipe-${{ matrix.drain }}
+          name: windows-version-${{ matrix.vscode }}-${{ matrix.image }}
           path: ${{ runner.temp }}/vscode-diagnostics/
           retention-days: 7
 
