@@ -51,7 +51,7 @@ index 8657ace..4d35409 100644
 -export default function runVSCode({ vscodePath, args, jestArgs, env, tests, globalConfig, filterOutput, onStart, onResult, onFailure, ipc, quiet, }: RunVSCodeOptions): Promise<void>;
 +export default function runVSCode(options: RunVSCodeOptions): Promise<void>;
 diff --git a/node_modules/jest-runner-vscode/dist/run-vscode.js b/node_modules/jest-runner-vscode/dist/run-vscode.js
-index 5d8e513..7e556ee 100644
+index 5d8e513..2b03238 100644
 --- a/node_modules/jest-runner-vscode/dist/run-vscode.js
 +++ b/node_modules/jest-runner-vscode/dist/run-vscode.js
 @@ -5,8 +5,18 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -75,20 +75,26 @@ index 5d8e513..7e556ee 100644
          const useStdErr = globalConfig.json || globalConfig.useStderr;
          const log = useStdErr
              ? console_1.default.error.bind(console_1.default)
-@@ -82,7 +92,11 @@ async function runVSCode({ vscodePath, args, jestArgs, env, tests, globalConfig,
+@@ -82,8 +92,16 @@ async function runVSCode({ vscodePath, args, jestArgs, env, tests, globalConfig,
          ipc.server.on('stdout', onStdout);
          ipc.server.on('stderr', onStderr);
          ipc.server.on('error', onError);
 -        const vscode = child_process_1.default.spawn(vscodePath, args, { env: environment });
+-        if (!silent && !filterOutput) {
 +        const launchArgs = args;
 +        if (!hasArg('user-data-dir', launchArgs)) {
 +            launchArgs.push(`--user-data-dir=${tempUserDir}`);
 +        }
-+        const vscode = child_process_1.default.spawn(vscodePath, launchArgs, { env: environment });
-         if (!silent && !filterOutput) {
++        const showOutput = !silent && !filterOutput;
++        const vscode = child_process_1.default.spawn(vscodePath, launchArgs, {
++            env: environment,
++            stdio: showOutput ? 'pipe' : ['pipe', 'ignore', 'ignore'],
++        });
++        if (showOutput) {
              vscode.stdout.pipe(process.stdout);
              vscode.stderr.pipe(process.stderr);
-@@ -99,6 +113,29 @@ async function runVSCode({ vscodePath, args, jestArgs, env, tests, globalConfig,
+         }
+@@ -99,6 +117,29 @@ async function runVSCode({ vscodePath, args, jestArgs, env, tests, globalConfig,
              exited = true;
              const exit = code ?? signal ?? '<unknown>';
              const message = `VS Code exited with exit code ${exit}`;
@@ -118,7 +124,7 @@ index 5d8e513..7e556ee 100644
              if (typeof code !== 'number' || code !== 0) {
                  silent || quiet || console_1.default.error(message);
                  const error = vscodeError ?? childError ?? new Error(message);
-@@ -138,3 +175,6 @@ async function runVSCode({ vscodePath, args, jestArgs, env, tests, globalConfig,
+@@ -138,3 +179,6 @@ async function runVSCode({ vscodePath, args, jestArgs, env, tests, globalConfig,
      });
  }
  exports.default = runVSCode;
