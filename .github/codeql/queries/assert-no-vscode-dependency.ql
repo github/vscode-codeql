@@ -9,7 +9,7 @@
 import javascript
 
 class VSCodeImport extends ImportDeclaration {
-  VSCodeImport() { this.getImportedPath().getValue() = "vscode" }
+  VSCodeImport() { this.getImportedPathString() = "vscode" }
 }
 
 class CommonFile extends File {

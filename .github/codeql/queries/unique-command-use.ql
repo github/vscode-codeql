@@ -91,7 +91,6 @@ class CommandUsageCallExpr extends CommandUsage, CallExpr {
 class CommandUsageCommandManagerMethodCallExpr extends CommandUsage, MethodCallExpr {
   CommandUsageCommandManagerMethodCallExpr() {
     this.getCalleeName() = "execute" and
-    this.getReceiver().getType().unfold().(TypeReference).getTypeName().getName() = "CommandManager" and
     this.getArgument(0).(StringLiteral).getValue().matches("%codeQL%") and
     not this.getFile().getRelativePath().matches("extensions/ql-vscode/test/%")
   }
