@@ -2177,7 +2177,7 @@
     "ts-unused-exports": "^11.0.1",
     "typescript": "^5.9.3",
     "typescript-plugin-css-modules": "^5.3.1",
-    "vite": "^8.3.3",
+    "vite": "^8.3.7",
     "vite-node": "^6.0.0"
   },
   "overrides": {
