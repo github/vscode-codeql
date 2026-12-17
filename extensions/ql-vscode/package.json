@@ -2171,7 +2171,7 @@
     "prettier": "^3.9.3",
     "storybook": "^10.6.9",
     "tar-stream": "^3.2.0",
-    "ts-jest": "^29.4.14",
+    "ts-jest": "^29.4.15",
     "ts-json-schema-generator": "^2.3.0",
     "ts-node": "^10.9.2",
     "ts-unused-exports": "^11.0.1",
