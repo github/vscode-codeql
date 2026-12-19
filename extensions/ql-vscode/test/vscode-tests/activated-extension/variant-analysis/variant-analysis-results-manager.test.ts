@@ -22,7 +22,7 @@ const server = setupServer();
 
 beforeAll(() =>
   server.listen({
-    onUnhandledRequest: "error",
+    onUnhandledFrame: "error",
   }),
 );
 afterEach(() => server.resetHandlers());
@@ -165,28 +165,21 @@ describe(VariantAnalysisResultsManager.name, () => {
       });
 
       it("should report download progress", async () => {
-        server.resetHandlers(
-          http.get(dummyRepoTask.artifactUrl, () => {
-            // This generates a "fake" stream which "downloads" the file in 5 chunks,
-            // rather than in 1 chunk. This is used for testing that we actually get
-            // multiple progress reports.
-            const stream = new ReadableStream({
-              start(controller) {
-                const partLength = fileContents.length / 5;
-                for (let i = 0; i < 5; i++) {
-                  controller.enqueue(
-                    fileContents.subarray(i * partLength, (i + 1) * partLength),
-                  );
-                }
-                controller.close();
-              },
-            });
-
-            return new Response(stream, {
-              headers: {
-                "Content-Length": fileContents.length.toString(),
-              },
-            });
+        // Stub fetch directly because MSW's transport can coalesce chunks.
+        const stream = new ReadableStream({
+          start(controller) {
+            const partLength = fileContents.length / 5;
+            for (let i = 0; i < 5; i++) {
+              controller.enqueue(
+                fileContents.subarray(i * partLength, (i + 1) * partLength),
+              );
+            }
+            controller.close();
+          },
+        });
+        const fetchSpy = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+          new Response(stream, {
+            headers: { "Content-Length": fileContents.length.toString() },
           }),
         );
 
@@ -194,12 +187,16 @@ describe(VariantAnalysisResultsManager.name, () => {
           .fn()
           .mockResolvedValue(undefined);
 
-        await variantAnalysisResultsManager.download(
-          variantAnalysisId,
-          dummyRepoTask,
-          variantAnalysisStoragePath,
-          downloadPercentageChanged,
-        );
+        try {
+          await variantAnalysisResultsManager.download(
+            variantAnalysisId,
+            dummyRepoTask,
+            variantAnalysisStoragePath,
+            downloadPercentageChanged,
+          );
+        } finally {
+          fetchSpy.mockRestore();
+        }
 
         expect(downloadPercentageChanged).toHaveBeenCalledTimes(5);
         expect(downloadPercentageChanged).toHaveBeenCalledWith(20);
@@ -302,6 +299,54 @@ describe(VariantAnalysisResultsManager.name, () => {
             ),
           );
         });
+
+        it("links GitHub results to the analyzed commit", async () => {
+          const result = await variantAnalysisResultsManager.loadResults(
+            variantAnalysisId,
+            variantAnalysisStoragePath,
+            dummyRepoTask.repository.fullName,
+          );
+          expect(result.interpretedResults?.[0].fileLink.fileLinkPrefix).toBe(
+            `https://github.com/${dummyRepoTask.repository.fullName}/blob/${dummyRepoTask.databaseCommitSha}`,
+          );
+        });
+
+        it.each([
+          [
+            "https://source.example.com/scm/org/repo",
+            "abc123",
+            "https://source.example.com/scm/org/repo/blob/abc123",
+          ],
+          [
+            "https://source.example.com/scm/org/repo/",
+            undefined,
+            "https://source.example.com/scm/org/repo/blob/HEAD",
+          ],
+          [undefined, "abc123", undefined],
+          ["javascript:alert(1)", "abc123", undefined],
+          ["not a URL", "abc123", undefined],
+        ])(
+          "links server results through the repository URL %s at %s",
+          async (htmlUrl, databaseCommitSha, expectedPrefix) => {
+            dummyRepoTask.repository.htmlUrl = htmlUrl;
+            dummyRepoTask.databaseCommitSha = databaseCommitSha;
+            dummyRepoTask.sourceLocationPrefix = undefined;
+            await outputJson(
+              join(repoTaskStorageDirectory, "repo_task.json"),
+              dummyRepoTask,
+            );
+            const result = await variantAnalysisResultsManager.loadResults(
+              variantAnalysisId,
+              variantAnalysisStoragePath,
+              dummyRepoTask.repository.fullName,
+              { serverUrl: "https://mrva.example.com" },
+            );
+            expect(result.interpretedResults?.length).toBeGreaterThan(0);
+            for (const alert of result.interpretedResults ?? []) {
+              expect(alert.fileLink.fileLinkPrefix).toBe(expectedPrefix);
+            }
+          },
+        );
 
         it("should return the results when not cached", async () => {
           await expect(

@@ -14,7 +14,7 @@ import { CancellationTokenSource, Uri } from "vscode";
 import { tmpDir } from "../../../../../src/tmp-dir";
 import type { QueryHistoryInfo } from "../../../../../src/query-history/query-history-info";
 import { createMockVariantAnalysisHistoryItem } from "../../../../factories/query-history/variant-analysis-history-item";
-import { nanoid } from "nanoid";
+import { randomUUID } from "crypto";
 import type {
   QueryHistoryDto,
   QueryHistoryItemDto,
@@ -108,6 +108,20 @@ describe("write and read", () => {
     expect(allHistoryActual.length).toEqual(expectedHistory.length);
   });
 
+  it("round-trips custom-server run data without changing legacy history", async () => {
+    const serverRun = createMockVariantAnalysisHistoryItem({});
+    serverRun.variantAnalysis.serverUrl = "https://mrva.example.com";
+    serverRun.variantAnalysis.serverRunId = serverRun.variantAnalysis.id;
+    serverRun.variantAnalysis.id = -1;
+    serverRun.variantAnalysis.scannedRepos![0].repository.htmlUrl =
+      "https://source.example.com/org/repo";
+    const legacyRun = createMockVariantAnalysisHistoryItem({});
+    const historyPath = join(tmpDir.name, "server-and-legacy-history.json");
+    await writeQueryHistoryToFile([serverRun, legacyRun], historyPath);
+    const actual = await readQueryHistoryFromFile(historyPath);
+    expect(actual).toEqual([serverRun, legacyRun]);
+  });
+
   it("should read query output dir from completed query if not present", async () => {
     const historyPath = join(tmpDir.name, "workspace-query-history.json");
 
@@ -144,7 +158,7 @@ describe("write and read", () => {
           t: "remote",
           status: "InProgress",
           completed: false,
-          queryId: nanoid(),
+          queryId: randomUUID(),
           remoteQuery: {
             queryName: "query-name",
             queryFilePath: "query-file.ql",
@@ -163,7 +177,7 @@ describe("write and read", () => {
           t: "remote",
           status: "Completed",
           completed: true,
-          queryId: nanoid(),
+          queryId: randomUUID(),
           remoteQuery: {
             queryName: "query-name",
             queryFilePath: "query-file.ql",

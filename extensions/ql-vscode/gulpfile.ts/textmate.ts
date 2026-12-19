@@ -1,6 +1,7 @@
 import { dest, src } from "gulp";
 import { load } from "js-yaml";
-import { obj } from "through2";
+import type { TransformCallback } from "stream";
+import { Transform } from "stream";
 import PluginError from "plugin-error";
 import type Vinyl from "vinyl";
 import type {
@@ -247,12 +248,13 @@ function transformFile(yaml: ExtendedTextmateGrammar<ExtendedMatchType>) {
 }
 
 export function transpileTextMateGrammar() {
-  return obj(
-    (
+  return new Transform({
+    objectMode: true,
+    transform(
       file: Vinyl,
-      _encoding: string,
-      callback: (err: string | null, file: Vinyl | PluginError) => void,
-    ): void => {
+      _encoding: BufferEncoding,
+      callback: TransformCallback,
+    ): void {
       if (file.isNull()) {
         callback(null, file);
       } else if (file.isBuffer()) {
@@ -266,12 +268,11 @@ export function transpileTextMateGrammar() {
         callback(null, file);
       } else {
         callback(
-          "error",
           new PluginError("transpileTextMateGrammar", "Format not supported."),
         );
       }
     },
-  );
+  });
 }
 
 export function compileTextMateGrammar() {

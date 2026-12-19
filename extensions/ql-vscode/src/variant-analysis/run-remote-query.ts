@@ -3,7 +3,7 @@ import { window } from "vscode";
 import { join, basename, relative } from "path";
 import { dump } from "js-yaml";
 import { copy, writeFile, readFile, mkdirp, remove } from "fs-extra";
-import { nanoid } from "nanoid";
+import { randomUUID } from "crypto";
 import { tmpDir } from "../tmp-dir";
 import { getOnDiskWorkspaceFolders } from "../common/vscode/workspace-folders";
 import type { Credentials } from "../common/authentication";
@@ -12,6 +12,7 @@ import { extLogger } from "../common/logging/vscode";
 import {
   getActionBranch,
   getRemoteControllerRepo,
+  isVariantAnalysisServerConfigured,
   setRemoteControllerRepo,
 } from "../config";
 import type { ProgressCallback } from "../common/vscode/progress";
@@ -167,7 +168,7 @@ async function createRemoteQueriesTempDirectory(): Promise<RemoteQueryTempDir> {
   // archive if the pack path contains any 8.3 components.
   const tmpDirPath = await expandShortPaths(tmpDir.name, extLogger);
 
-  const remoteQueryDir = join(tmpDirPath, `remote-query-${nanoid()}`);
+  const remoteQueryDir = join(tmpDirPath, `remote-query-${randomUUID()}`);
   await mkdirp(remoteQueryDir);
 
   const queryPackDir = join(remoteQueryDir, "query-pack");
@@ -175,7 +176,10 @@ async function createRemoteQueriesTempDirectory(): Promise<RemoteQueryTempDir> {
 
   const compiledPackDir = join(remoteQueryDir, "compiled-pack");
 
-  const bundleFile = join(remoteQueryDir, `qlpack-${nanoid()}-generated.tgz`);
+  const bundleFile = join(
+    remoteQueryDir,
+    `qlpack-${randomUUID()}-generated.tgz`,
+  );
 
   return { remoteQueryDir, queryPackDir, compiledPackDir, bundleFile };
 }
@@ -326,6 +330,12 @@ export function getQueryName(
 export async function getControllerRepo(
   credentials: Credentials,
 ): Promise<Repository> {
+  // A custom variant analysis server does not use controller repositories, so
+  // its requests use repository ID 0.
+  if (isVariantAnalysisServerConfigured()) {
+    return { id: 0, fullName: "", private: true };
+  }
+
   // Get the controller repo from the config, if it exists.
   // If it doesn't exist, prompt the user to enter it, check
   // whether the repo exists, and save the nwo to the config.
@@ -390,12 +400,15 @@ async function getControllerRepoFromApi(
     };
   } catch (e) {
     if ((e as RequestError).status === 404) {
-      throw new Error(`Controller repository "${owner}/${repo}" not found`);
+      throw new Error(`Controller repository "${owner}/${repo}" not found`, {
+        cause: e,
+      });
     } else {
       throw new Error(
         `Error getting controller repository "${owner}/${repo}": ${getErrorMessage(
           e,
         )}`,
+        { cause: e },
       );
     }
   }
