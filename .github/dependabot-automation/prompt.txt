@@ -44,7 +44,10 @@ First diagnose the failure. Choose exactly one outcome:
    Preserve intended behavior, keep the dependency upgrade, and add focused tests
    when behavior changes. Edit local files and run relevant existing tests.
    You may change at most 12 files and 100000 bytes under extensions/ql-vscode/src,
-   extensions/ql-vscode/test, or extensions/ql-vscode/.storybook.
+   extensions/ql-vscode/test, or extensions/ql-vscode/.storybook. Paths must use
+   only ASCII letters, digits, underscores, dots, slashes, spaces, and hyphens,
+   contain no "." or ".." segments, and exclude extensions/ql-vscode/test/e2e/docker/
+   and files named AGENTS.md, CLAUDE.md, or GEMINI.md.
 2. needs-maintainer: Explain the problem instead of applying a complex change.
    Use this for Dependabot misconfiguration, dependency grouping/version policies,
    coupled upgrades, architectural/product decisions, incompatible runtime support,
