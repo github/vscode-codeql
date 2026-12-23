@@ -35,3 +35,11 @@ export function EmptyQueryResultsMessage(): React.JSX.Element {
     </Root>
   );
 }
+
+export function NullaryQueryResultMessage(): React.JSX.Element {
+  return (
+    <Root>
+      <Container>This query returned 1 nullary result.</Container>
+    </Root>
+  );
+}

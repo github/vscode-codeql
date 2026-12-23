@@ -13,7 +13,10 @@ import RawTableRow from "./RawTableRow";
 import { onNavigation } from "./navigation";
 import { sendTelemetry } from "../common/telemetry";
 import { assertNever } from "../../common/helpers-pure";
-import { EmptyQueryResultsMessage } from "./EmptyQueryResultsMessage";
+import {
+  EmptyQueryResultsMessage,
+  NullaryQueryResultMessage,
+} from "./EmptyQueryResultsMessage";
 import { useScrollIntoView } from "./useScrollIntoView";
 import type { RawResultSet } from "../../common/raw-result-types";
 import { isUrlValueResolvable } from "../../common/raw-result-types";
@@ -122,6 +125,12 @@ export function RawTable({
       resultSet.rows.length - RAW_RESULTS_LIMIT,
     ];
   }, [resultSet]);
+
+  // A nullary predicate that holds has one result but no columns, so there is
+  // nothing to show in a table.
+  if (resultSet.columns.length === 0 && resultSet.totalRowCount > 0) {
+    return <NullaryQueryResultMessage />;
+  }
 
   if (dataRows.length === 0) {
     return <EmptyQueryResultsMessage />;
