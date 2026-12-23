@@ -4,9 +4,9 @@ import { useCallback } from "react";
 
 import { useGlobals } from "storybook/manager-api";
 import {
-  IconButton,
-  TooltipLinkList,
-  WithTooltip,
+  ActionList,
+  PopoverProvider,
+  ToggleButton,
 } from "storybook/internal/components";
 import { DashboardIcon } from "@storybook/icons";
 
@@ -24,37 +24,36 @@ export const ThemeSelector: FunctionComponent = () => {
     [updateGlobals],
   );
 
-  const createLinks = useCallback(
-    (onHide: () => void) =>
-      Object.values(VSCodeTheme).map((theme) => ({
-        id: theme,
-        onClick() {
-          changeTheme(theme);
-          onHide();
-        },
-        title: themeNames[theme],
-        value: theme,
-        active: vscodeTheme === theme,
-      })),
-    [vscodeTheme, changeTheme],
-  );
-
   return (
-    <WithTooltip
+    <PopoverProvider
+      ariaLabel="Theme selection"
       placement="top"
-      trigger="click"
-      closeOnOutsideClick
-      tooltip={({ onHide }: { onHide: () => void }) => (
-        <TooltipLinkList links={createLinks(onHide)} />
+      popover={({ onHide }: { onHide: () => void }) => (
+        <ActionList>
+          {Object.values(VSCodeTheme).map((theme) => (
+            <ActionList.Item active={vscodeTheme === theme} key={theme}>
+              <ActionList.Action
+                ariaLabel={false}
+                onClick={() => {
+                  changeTheme(theme);
+                  onHide();
+                }}
+              >
+                <ActionList.Text>{themeNames[theme]}</ActionList.Text>
+              </ActionList.Action>
+            </ActionList.Item>
+          ))}
+        </ActionList>
       )}
     >
-      <IconButton
-        key="theme"
-        title="Change the theme of the preview"
-        active={vscodeTheme !== VSCodeTheme.Dark}
+      <ToggleButton
+        ariaLabel="Change the theme of the preview"
+        padding="small"
+        pressed={vscodeTheme !== VSCodeTheme.Dark}
+        variant="ghost"
       >
         <DashboardIcon />
-      </IconButton>
-    </WithTooltip>
+      </ToggleButton>
+    </PopoverProvider>
   );
 };
