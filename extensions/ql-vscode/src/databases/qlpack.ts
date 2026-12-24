@@ -28,7 +28,9 @@ interface QlPackWithPath {
 async function findDbschemePack(
   packs: QlPackWithPath[],
   dbschemePath: string,
+  preferredPackName?: string,
 ): Promise<{ name: string; isLibraryPack: boolean }> {
+  let fallback: { name: string; isLibraryPack: boolean } | undefined;
   for (const { packDir, packName } of packs) {
     if (packDir !== undefined) {
       const qlpackPath = await getQlPackFilePath(packDir);
@@ -38,17 +40,28 @@ async function findDbschemePack(
           dbscheme?: string;
           library?: boolean;
         };
-        if (
+        const matchesDbscheme =
           qlpack.dbscheme !== undefined &&
-          basename(qlpack.dbscheme) === basename(dbschemePath)
+          basename(qlpack.dbscheme) === basename(dbschemePath);
+        const isPreferredPack = packName === preferredPackName;
+        if (
+          matchesDbscheme ||
+          (isPreferredPack && qlpack.dbscheme === undefined)
         ) {
-          return {
+          const match = {
             name: packName,
             isLibraryPack: qlpack.library === true,
           };
+          if (isPreferredPack) {
+            return match;
+          }
+          fallback ??= match;
         }
       }
     }
+  }
+  if (fallback !== undefined) {
+    return fallback;
   }
   throw new Error(`Could not find qlpack file for dbscheme ${dbschemePath}`);
 }
@@ -70,9 +83,17 @@ function findStandardQueryPack(
   return undefined;
 }
 
+/**
+ * Finds the QL packs containing a database's dbscheme.
+ *
+ * Multiple languages can share a dbscheme filename. When `language` is given,
+ * prefer the standard library pack for that language, including a pack that
+ * omits `dbscheme` because it inherits another language's dbscheme.
+ */
 export async function getQlPackForDbscheme(
   cliServer: Pick<CodeQLCliServer, "resolveQlpacks">,
   dbschemePath: string,
+  language?: string,
 ): Promise<QlPacksForLanguage> {
   const qlpacks = await cliServer.resolveQlpacks(getOnDiskWorkspaceFolders());
   const packs: QlPackWithPath[] = Object.entries(qlpacks).map(
@@ -94,7 +115,12 @@ export async function getQlPackForDbscheme(
       };
     },
   );
-  const dbschemePack = await findDbschemePack(packs, dbschemePath);
+  const preferredPackName = language ? `codeql/${language}-all` : undefined;
+  const dbschemePack = await findDbschemePack(
+    packs,
+    dbschemePath,
+    preferredPackName,
+  );
   const queryPack = dbschemePack.isLibraryPack
     ? findStandardQueryPack(qlpacks, dbschemePack.name)
     : undefined;

@@ -9,6 +9,7 @@
 - Increase the required version of VS Code to 1.101.0. [#4619](https://github.com/github/vscode-codeql/pull/4619)
 - Update the model editor to save new data extension files in JSON format. [#4583](https://github.com/github/vscode-codeql/pull/4583)
 - Fix a bug where the results view showed "This query returned no results" for a nullary predicate that has a result. [#1743](https://github.com/github/vscode-codeql/issues/1743)
+- Fix Quick Query selecting the JavaScript library instead of the Actions library for Actions databases. [#4050](https://github.com/github/vscode-codeql/issues/4050)
 
 ## 1.17.8 - 17 July 2026
 
