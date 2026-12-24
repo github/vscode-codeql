@@ -52,7 +52,13 @@ async function findDbschemePack(
             name: packName,
             isLibraryPack: qlpack.library === true,
           };
-          if (isPreferredPack) {
+          if (
+            isPreferredPack ||
+            !packs.some(
+              ({ packName, packDir }) =>
+                packName === preferredPackName && packDir !== undefined,
+            )
+          ) {
             return match;
           }
           fallback ??= match;
