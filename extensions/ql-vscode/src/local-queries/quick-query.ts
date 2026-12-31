@@ -116,8 +116,9 @@ export async function displayQuickQuery(
 
     const datasetFolder = await dbItem.getDatasetFolder(cliServer);
     const dbscheme = await getPrimaryDbscheme(datasetFolder);
-    const qlpack = (await getQlPackForDbscheme(cliServer, dbscheme))
-      .dbschemePack;
+    const qlpack = (
+      await getQlPackForDbscheme(cliServer, dbscheme, dbItem.language)
+    ).dbschemePack;
     const qlPackFile = await getQlPackFilePath(queriesDir);
     const qlFile = join(queriesDir, QUICK_QUERY_QUERY_NAME);
     const shouldRewrite = await checkShouldRewrite(qlPackFile, qlpack);

@@ -20,14 +20,14 @@ import type { QueryConstraints } from "./query-constraints";
  */
 export async function qlpackOfDatabase(
   cli: Pick<CodeQLCliServer, "resolveQlpacks">,
-  db: Pick<DatabaseItem, "contents">,
+  db: Pick<DatabaseItem, "contents" | "language">,
 ): Promise<QlPacksForLanguage> {
   if (db.contents === undefined) {
     throw new Error("Database is invalid and cannot infer QLPack.");
   }
   const datasetPath = db.contents.datasetUri.fsPath;
   const dbscheme = await getPrimaryDbscheme(datasetPath);
-  return await getQlPackForDbscheme(cli, dbscheme);
+  return await getQlPackForDbscheme(cli, dbscheme, db.language);
 }
 
 /**

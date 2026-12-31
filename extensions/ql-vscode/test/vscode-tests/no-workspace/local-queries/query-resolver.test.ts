@@ -50,6 +50,11 @@ describe("qlpackOfDatabase", () => {
       dbschemePackIsLibraryPack: false,
     });
     expect(getPrimaryDbschemeSpy).toHaveBeenCalledWith("/path/to/database");
+    expect(getQlPackForDbschemeSpy).toHaveBeenCalledWith(
+      mockCli,
+      "primaryDbscheme",
+      "javascript",
+    );
   });
 });
 

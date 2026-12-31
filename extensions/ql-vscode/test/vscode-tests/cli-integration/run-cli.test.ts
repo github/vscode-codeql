@@ -100,19 +100,20 @@ describe("Use cli", () => {
   itWithCodeQL()(
     "should resolve printAST queries for supported languages",
     async () => {
-      for (let lang of supportedLanguages) {
+      for (const lang of supportedLanguages) {
         if (lang === "go") {
           // The codeql-go submodule is not available in the integration tests.
           return;
         }
 
-        if (lang === "actions") {
-          // The actions queries use the javascript dbscheme.
-          lang = "javascript";
-        }
-
+        // Actions queries share the JavaScript dbscheme filename, so the
+        // database language is needed to select the Actions library pack.
         console.log(`resolving printAST queries for ${lang}`);
-        const pack = await getQlPackForDbscheme(cli, languageToDbScheme[lang]);
+        const pack = await getQlPackForDbscheme(
+          cli,
+          languageToDbScheme[lang],
+          lang,
+        );
         expect(pack.dbschemePack).toContain(lang);
         if (pack.dbschemePackIsLibraryPack) {
           expect(pack.queryPack).toContain(lang);
